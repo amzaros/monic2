@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pass / Fail Ledger</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,500;8..60,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #16302A;
+    --bg-2: #1C3A31;
+    --paper: #F3ECDA;
+    --paper-dim: #EAE1C8;
+    --line: #C9BC93;
+    --ink: #26364B;
+    --ink-soft: #5B6B7A;
+    --red: #9E3A2C;
+    --green-stamp: #2E6B4C;
+    --gold: #A9832F;
+    --font-display: 'Lora', serif;
+    --font-body: 'Source Serif 4', serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+
+  body{
+    margin:0;
+    font-family: var(--font-body);
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(255,255,255,0.05), transparent 60%),
+      var(--bg);
+    color: var(--paper);
+    padding: 40px 20px 60px;
+    min-height:100vh;
+  }
+
+  .chalk-noise{
+    position:fixed; inset:0; pointer-events:none; opacity:0.05; mix-blend-mode:screen;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap{ max-width: 1080px; margin: 0 auto; position:relative; z-index:1; }
+
+  header{ text-align:center; margin-bottom: 34px; }
+  .eyebrow{
+    font-family: var(--font-mono);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    font-size: 11px;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  h1{
+    font-family: var(--font-display);
+    font-weight:700;
+    font-size: clamp(28px, 4.4vw, 44px);
+    margin: 0 0 8px;
+    letter-spacing: -0.01em;
+  }
+  .sub{
+    color: #C9CFC5;
+    font-size: 15px;
+    max-width: 560px;
+    margin: 0 auto;
+    line-height:1.5;
+  }
+
+  .board{
+    display:grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 24px;
+    align-items:start;
+  }
+  @media (max-width: 860px){ .board{ grid-template-columns: 1fr; } }
+
+  .card{
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 4px;
+    box-shadow: 0 18px 40px rgba(0,0,0,0.35), 0 2px 0 rgba(255,255,255,0.06) inset;
+    position:relative;
+    overflow:hidden;
+  }
+  .card::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image: repeating-linear-gradient(180deg, transparent, transparent 27px, var(--line) 28px);
+    opacity:0.35;
+    pointer-events:none;
+  }
+  .card-inner{ position:relative; padding: 28px 28px 24px; }
+
+  .field-title{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .field-title::after{ content:""; flex:1; height:1px; background: var(--line); }
+
+  .grid-2{ display:grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; margin-bottom: 20px; }
+
+  label.item{ display:block; }
+  label.item span.lbl{
+    display:block;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 5px;
+  }
+  select, .toggle-group{
+    width:100%;
+    font-family: var(--font-body);
+    font-size: 14px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    background: var(--paper-dim);
+    color: var(--ink);
+  }
+  select:focus{ outline: 2px solid var(--gold); outline-offset:1px; }
+
+  .toggle-group{ display:flex; padding:3px; gap:3px; background:transparent; border:1px solid var(--line); }
+  .toggle-btn{
+    flex:1; text-align:center; padding:7px 6px; font-size:13px; font-family:var(--font-body);
+    border-radius:1px; cursor:pointer; user-select:none; color: var(--ink-soft);
+    border: 1px solid transparent;
+  }
+  .toggle-btn.active{
+    background: var(--ink); color: var(--paper); font-weight:600;
+  }
+
+  .score-block{ margin-bottom: 16px; }
+  .score-row{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+  .score-row .lbl{ font-family: var(--font-mono); font-size: 10.5px; letter-spacing:0.05em; text-transform:uppercase; color: var(--ink-soft); }
+  .score-row .val{ font-family: var(--font-mono); font-size: 20px; font-weight:600; color: var(--ink); }
+  input[type=range]{
+    width:100%; -webkit-appearance:none; appearance:none;
+    height:6px; border-radius: 3px;
+    background: linear-gradient(90deg, var(--red), var(--gold) 40%, var(--green-stamp));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:18px; height:18px; border-radius:50%;
+    background: var(--ink); border: 2px solid var(--paper);
+    box-shadow: 0 0 0 1px var(--ink);
+    cursor:pointer; margin-top:-1px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:18px; height:18px; border-radius:50%;
+    background: var(--ink); border: 2px solid var(--paper); cursor:pointer;
+  }
+
+  .grade-btn{
+    width:100%; margin-top: 6px;
+    background: var(--ink); color: var(--paper);
+    font-family: var(--font-mono); letter-spacing: 0.08em; text-transform:uppercase;
+    font-size: 13px; padding: 13px 16px; border:none; border-radius:2px; cursor:pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+  }
+  .grade-btn:hover{ background:#334458; }
+  .grade-btn:active{ transform: scale(0.98); }
+
+  /* Right column: verdict card */
+  .verdict-inner{
+    padding: 30px 26px 26px;
+    display:flex; flex-direction:column; align-items:center; text-align:center;
+    min-height: 480px;
+  }
+  .ledger-no{
+    font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft);
+    letter-spacing:0.1em; align-self:flex-start; margin-bottom: 6px;
+  }
+  .student-line{
+    font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft);
+    align-self:flex-start; margin-bottom: 26px;
+  }
+
+  .stamp-zone{
+    position:relative; width: 190px; height:190px; margin: 6px auto 22px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .stamp{
+    width:180px; height:180px; border-radius:50%;
+    border: 5px double currentColor;
+    display:flex; align-items:center; justify-content:center;
+    font-family: var(--font-display); font-weight:700;
+    font-size: 30px; letter-spacing: 0.06em;
+    transform: rotate(-9deg) scale(0.7);
+    opacity:0;
+    transition: opacity 0.15s ease;
+  }
+  .stamp.show{
+    animation: stampdown 0.42s cubic-bezier(.2,1.6,.4,1) forwards;
+  }
+  .stamp.pass{ color: var(--green-stamp); }
+  .stamp.fail{ color: var(--red); }
+  @keyframes stampdown{
+    0%{ opacity:0; transform: rotate(-9deg) scale(1.7); }
+    60%{ opacity:1; transform: rotate(-9deg) scale(0.92); }
+    100%{ opacity:1; transform: rotate(-9deg) scale(1); }
+  }
+
+  .prob-label{
+    font-family: var(--font-mono); font-size: 11px; text-transform:uppercase; letter-spacing:0.12em;
+    color: var(--ink-soft); margin-bottom: 8px;
+  }
+  .prob-value{
+    font-family: var(--font-mono); font-size: 15px; color: var(--ink); margin-bottom: 14px; font-weight:600;
+  }
+  .meter{
+    width: 100%; max-width: 280px; height: 10px; border-radius: 5px;
+    background: var(--paper-dim); border: 1px solid var(--line);
+    overflow:hidden; margin-bottom: 22px;
+  }
+  .meter-fill{
+    height:100%; border-radius:5px;
+    background: linear-gradient(90deg, var(--red), var(--gold) 45%, var(--green-stamp));
+    width:0%; transition: width 0.35s ease;
+  }
+
+  .factors{
+    width:100%; text-align:left; margin-top: auto;
+    border-top: 1px solid var(--line); padding-top: 16px;
+  }
+  .factors .field-title{ margin-bottom:12px; }
+  .factor-row{
+    display:flex; justify-content:space-between; font-family: var(--font-mono);
+    font-size: 12px; color: var(--ink-soft); padding: 4px 0;
+  }
+  .factor-row b{ color: var(--ink); font-weight:600; }
+
+  footer{
+    text-align:center; margin-top: 30px; color: #9FAFA3; font-size:12px; font-family: var(--font-mono);
+    line-height:1.7;
+  }
+  footer a{ color: var(--gold); }
+</style>
+</head>
+<body>
+<div class="chalk-noise"></div>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Registrar's Office &middot; Automated Assessment</div>
+    <h1>Pass / Fail Ledger</h1>
+    <p class="sub">A logistic regression model, trained on 1,000 student records, predicts whether a student clears the passing bar &mdash; a minimum score of 40 in every subject. Adjust the enrollment card and stamp the result.</p>
+  </header>
+
+  <div class="board">
+
+    <!-- LEFT: input card -->
+    <div class="card">
+      <div class="card-inner">
+        <p class="field-title">Student Particulars</p>
+        <div class="grid-2">
+          <label class="item">
+            <span class="lbl">Gender</span>
+            <div class="toggle-group" data-field="gender">
+              <div class="toggle-btn active" data-value="female">Female</div>
+              <div class="toggle-btn" data-value="male">Male</div>
+            </div>
+          </label>
+          <label class="item">
+            <span class="lbl">Race / Ethnicity Group</span>
+            <select data-field="race/ethnicity">
+              <option value="group A">Group A</option>
+              <option value="group B" selected>Group B</option>
+              <option value="group C">Group C</option>
+              <option value="group D">Group D</option>
+              <option value="group E">Group E</option>
+            </select>
+          </label>
+          <label class="item" style="grid-column: 1 / -1;">
+            <span class="lbl">Parental Level of Education</span>
+            <select data-field="parental level of education">
+              <option value="some high school">Some high school</option>
+              <option value="high school">High school</option>
+              <option value="some college" selected>Some college</option>
+              <option value="associate's degree">Associate's degree</option>
+              <option value="bachelor's degree">Bachelor's degree</option>
+              <option value="master's degree">Master's degree</option>
+            </select>
+          </label>
+          <label class="item">
+            <span class="lbl">Lunch Program</span>
+            <div class="toggle-group" data-field="lunch">
+              <div class="toggle-btn active" data-value="standard">Standard</div>
+              <div class="toggle-btn" data-value="free/reduced">Free/Reduced</div>
+            </div>
+          </label>
+          <label class="item">
+            <span class="lbl">Test Prep Course</span>
+            <div class="toggle-group" data-field="test preparation course">
+              <div class="toggle-btn" data-value="completed">Completed</div>
+              <div class="toggle-btn active" data-value="none">None</div>
+            </div>
+          </label>
+        </div>
+
+        <p class="field-title">Examination Scores</p>
+
+        <div class="score-block">
+          <div class="score-row"><span class="lbl">Math</span><span class="val" id="mathVal">72</span></div>
+          <input type="range" min="0" max="100" value="72" id="mathScore">
+        </div>
+        <div class="score-block">
+          <div class="score-row"><span class="lbl">Reading</span><span class="val" id="readingVal">72</span></div>
+          <input type="range" min="0" max="100" value="72" id="readingScore">
+        </div>
+        <div class="score-block">
+          <div class="score-row"><span class="lbl">Writing</span><span class="val" id="writingVal">74</span></div>
+          <input type="range" min="0" max="100" value="74" id="writingScore">
+        </div>
+
+        <button class="grade-btn" id="gradeBtn">Stamp the Ledger</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: verdict card -->
+    <div class="card">
+      <div class="verdict-inner">
+        <div class="ledger-no">LEDGER NO. <span id="ledgerNo">0001</span></div>
+        <div class="student-line">Model: Logistic Regression &middot; Test accuracy 96%</div>
+
+        <div class="stamp-zone">
+          <div class="stamp" id="stamp">PASS</div>
+        </div>
+
+        <div class="prob-label">Predicted probability of passing</div>
+        <div class="prob-value" id="probValue">&mdash;</div>
+        <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+
+        <div class="factors">
+          <p class="field-title">Reading the Ledger</p>
+          <div class="factor-row"><span>Lowest single score</span><b id="minScore">72</b></div>
+          <div class="factor-row"><span>Average score</span><b id="avgScore">72.7</b></div>
+          <div class="factor-row"><span>Passing rule</span><b>&ge; 40 in every subject</b></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    Trained on the Kaggle "Students Performance in Exams" dataset (1,000 rows) &middot;
+    features: gender, race/ethnicity group, parental education, lunch program, test prep, and the three exam scores &middot;
+    label derived as pass = all three scores &ge; 40 &middot; 5-fold CV accuracy 96.4%<br>
+    Inference runs entirely in your browser &mdash; no server, no data leaves this page.
+  </footer>
+
+</div>
+
+<script>
+const MODEL = {"feature_names": ["cat__gender_male", "cat__race/ethnicity_group B", "cat__race/ethnicity_group C", "cat__race/ethnicity_group D", "cat__race/ethnicity_group E", "cat__parental level of education_bachelor's degree", "cat__parental level of education_high school", "cat__parental level of education_master's degree", "cat__parental level of education_some college", "cat__parental level of education_some high school", "cat__lunch_standard", "cat__test preparation course_none", "num__math score", "num__reading score", "num__writing score"], "coefficients": [1.1023599526021284, -0.17413267399495266, -1.4026806568156112, -0.4382127714632806, 0.3381449334360862, -0.07776483823391428, 0.2056959108608121, 0.5730903921003395, -0.3737149775544414, 0.004749442152516047, 0.419962034323905, 0.25595019964900223, 4.224781351290924, 1.2212442917613298, 2.558333071298431], "intercept": 10.2077911125721, "cat_cols": ["gender", "race/ethnicity", "parental level of education", "lunch", "test preparation course"], "num_cols": ["math score", "reading score", "writing score"], "categories": {"gender": ["female", "male"], "race/ethnicity": ["group A", "group B", "group C", "group D", "group E"], "parental level of education": ["associate's degree", "bachelor's degree", "high school", "master's degree", "some college", "some high school"], "lunch": ["free/reduced", "standard"], "test preparation course": ["completed", "none"]}, "dropped_category": {"gender": "female", "race/ethnicity": "group A", "parental level of education": "associate's degree", "lunch": "free/reduced", "test preparation course": "completed"}, "scaler_mean": [66.01625, 69.26875, 68.23625], "scaler_scale": [14.885932484648048, 14.314207048855344, 15.023412925746932], "test_accuracy": 0.96, "cv_accuracy": 0.9640000000000001};
+
+function buildFeatureVector(input, model){
+  const feats = [];
+  for(const col of model.cat_cols){
+    const cats = model.categories[col];
+    const dropped = model.dropped_category[col];
+    for(const cat of cats){
+      if(cat === dropped) continue;
+      feats.push(input[col] === cat ? 1 : 0);
+    }
+  }
+  for(let i=0;i<model.num_cols.length;i++){
+    const col = model.num_cols[i];
+    const val = input[col];
+    feats.push((val - model.scaler_mean[i]) / model.scaler_scale[i]);
+  }
+  return feats;
+}
+
+function predictProb(input, model){
+  const feats = buildFeatureVector(input, model);
+  let logit = model.intercept;
+  for(let i=0;i<feats.length;i++) logit += feats[i] * model.coefficients[i];
+  return 1 / (1 + Math.exp(-logit));
+}
+
+// ---- UI wiring ----
+const state = {
+  gender: "female",
+  "race/ethnicity": "group B",
+  "parental level of education": "some college",
+  lunch: "standard",
+  "test preparation course": "none"
+};
+
+document.querySelectorAll(".toggle-group").forEach(group => {
+  const field = group.dataset.field;
+  group.querySelectorAll(".toggle-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      group.querySelectorAll(".toggle-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state[field] = btn.dataset.value;
+      update(false);
+    });
+  });
+});
+
+document.querySelectorAll("select[data-field]").forEach(sel => {
+  sel.addEventListener("change", () => {
+    state[sel.dataset.field] = sel.value;
+    update(false);
+  });
+});
+
+const mathEl = document.getElementById("mathScore");
+const readingEl = document.getElementById("readingScore");
+const writingEl = document.getElementById("writingScore");
+[mathEl, readingEl, writingEl].forEach(el => el.addEventListener("input", () => update(false)));
+
+let ledgerCount = 0;
+
+function currentInput(){
+  return {
+    gender: state.gender,
+    "race/ethnicity": state["race/ethnicity"],
+    "parental level of education": state["parental level of education"],
+    lunch: state.lunch,
+    "test preparation course": state["test preparation course"],
+    "math score": Number(mathEl.value),
+    "reading score": Number(readingEl.value),
+    "writing score": Number(writingEl.value)
+  };
+}
+
+function update(stampMoment){
+  document.getElementById("mathVal").textContent = mathEl.value;
+  document.getElementById("readingVal").textContent = readingEl.value;
+  document.getElementById("writingVal").textContent = writingEl.value;
+
+  const input = currentInput();
+  const scores = [input["math score"], input["reading score"], input["writing score"]];
+  const minScore = Math.min(...scores);
+  const avgScore = (scores.reduce((a,b)=>a+b,0)/3).toFixed(1);
+  document.getElementById("minScore").textContent = minScore;
+  document.getElementById("avgScore").textContent = avgScore;
+
+  const prob = predictProb(input, MODEL);
+  const pct = (prob*100).toFixed(1);
+  document.getElementById("probValue").textContent = pct + "%";
+  document.getElementById("meterFill").style.width = pct + "%";
+
+  if(stampMoment){
+    ledgerCount += 1;
+    document.getElementById("ledgerNo").textContent = String(ledgerCount).padStart(4,"0");
+
+    const stampEl = document.getElementById("stamp");
+    const willPass = prob >= 0.5;
+    stampEl.textContent = willPass ? "PASS" : "FAIL";
+    stampEl.classList.remove("pass","fail","show");
+    void stampEl.offsetWidth; // restart animation
+    stampEl.classList.add(willPass ? "pass" : "fail");
+    stampEl.classList.add("show");
+  }
+}
+
+document.getElementById("gradeBtn").addEventListener("click", () => update(true));
+
+// initial render (no stamp until user grades)
+update(false);
+</script>
+</body>
+</html>
